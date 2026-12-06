@@ -13,6 +13,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
 import org.maplibre.android.annotations.IconFactory
+import android.content.Intent
+import org.maplibre.android.annotations.Marker
 
 class GlobeStatsActivity : AppCompatActivity() {
 
@@ -38,7 +40,7 @@ class GlobeStatsActivity : AppCompatActivity() {
                     val lon = conflict.longitude
 
                     if (lat != null && lon != null && conflict.isValid()) {
-                        map.addMarker(
+                        val marker = map.addMarker(
                             MarkerOptions()
                                 .position(LatLng(lat, lon))
                                 .title(conflict.name)
@@ -51,7 +53,22 @@ class GlobeStatsActivity : AppCompatActivity() {
                                     )
                                 )
                         )
+                        markerConflicts[marker] = conflict.id
                     }
+                }
+            }
+
+            map.setOnInfoWindowClickListener { marker ->
+                val conflictId = markerConflicts[marker]
+
+                if (conflictId != null) {
+                    startActivity(
+                        Intent(this, ConflictDetailActivity::class.java)
+                            .putExtra("id", conflictId)
+                    )
+                    true
+                } else {
+                    false
                 }
             }
         }
@@ -70,6 +87,8 @@ class GlobeStatsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.ceasefireText).text = "Ceasefire Conflicts: $ceasefire"
         findViewById<TextView>(R.id.endedText).text = "Ended Conflicts: $ended"
     }
+
+    private val markerConflicts = mutableMapOf<Marker, Long>()
 
 
     private fun getSeverityColor(severity: String): Int {
