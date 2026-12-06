@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -40,6 +41,9 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     // MapLibre for interactive conflict mapping
     implementation("org.maplibre.gl:android-sdk:11.11.0")
+    // Firebase dependencies
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
     testImplementation("junit:junit:4.13.2")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
