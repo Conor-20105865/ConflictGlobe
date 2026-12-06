@@ -42,4 +42,6 @@
     <string name="globe_stats_title">Conflict Globe Statistics</string>
     <string name="total_conflicts_label">Total Conflicts: %d</string>
     <string name="active_conflicts_label">Active Conflicts: %d</string>
+    <string name="drawer_open">Open navigation drawer</string>
+    <string name="drawer_close">Close navigation drawer</string>
 </resources>
