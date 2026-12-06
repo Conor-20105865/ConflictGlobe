@@ -16,16 +16,18 @@ import java.util.Calendar
 import java.util.Locale
 //handles the form used for adding and editing records
 //screen for adding and editing a conflict entry
-class AddEditConflictActivity : AppCompatActivity() {
+class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
 
     private var id: Long = -1
     private var date = ""
     private var selectedImageUri: Uri? = null
     private lateinit var imagePreview: ImageView
+    private lateinit var presenter: AddEditConflictPresenter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_edit)
+        presenter = AddEditConflictPresenter(this)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         id = intent.getLongExtra("id", -1)
@@ -181,46 +183,39 @@ class AddEditConflictActivity : AppCompatActivity() {
 
         //handle clicky on save button
         findViewById<Button>(R.id.saveButton).setOnClickListener {
-            try {
-                //make conflict object from form inputs
-                val conflict = Conflict(
-                    id = if (id == -1L) System.currentTimeMillis() else id,
-                    name = name.text.toString().trim(),
-                    region = region.text.toString().trim(),
-                    startDate = date,
-                    status = status.selectedItem.toString(),
-                    severity = severity.selectedItem.toString(),
-                    latitude = lat.text.toString().toDoubleOrNull(),
-                    longitude = lon.text.toString().toDoubleOrNull(),
-                    description = desc.text.toString().trim(),
-                    imageUri = selectedImageUri?.toString()
-                )
 
-                //validate before actually saving
-                conflict.validate()
+            val conflict = Conflict(
+                id = if (id == -1L) System.currentTimeMillis() else id,
+                name = name.text.toString().trim(),
+                region = region.text.toString().trim(),
+                startDate = date,
+                status = status.selectedItem.toString(),
+                severity = severity.selectedItem.toString(),
+                latitude = lat.text.toString().toDoubleOrNull(),
+                longitude = lon.text.toString().toDoubleOrNull(),
+                description = desc.text.toString().trim(),
+                imageUri = selectedImageUri?.toString()
+            )
 
-                //update existing entry or add as new
-                val index = ConflictStore.conflicts.indexOfFirst {
-                    it.id == conflict.id
-                }
-
-                if (index >= 0) {
-                    ConflictStore.conflicts[index] = conflict
-                } else {
-                    ConflictStore.conflicts.add(conflict)
-                }
-
+            presenter.saveConflict(
+                conflict,
+                ConflictStore.conflicts
+            ) {
                 ConflictStore.save(this)
-
-                finish()
-            } catch (e: IllegalArgumentException) {
-                Toast.makeText(
-                    this,
-                    e.message ?: "Please check the entered values.",
-                    Toast.LENGTH_LONG
-                ).show()
             }
         }
+    }
+
+    override fun onConflictSaved() {
+        finish()
+    }
+
+    override fun showError(message: String) {
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     override fun onSupportNavigateUp(): Boolean {
