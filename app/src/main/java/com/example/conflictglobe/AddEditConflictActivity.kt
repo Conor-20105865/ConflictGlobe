@@ -64,6 +64,17 @@ class AddEditConflictActivity : AppCompatActivity() {
                     LocationPickerActivity::class.java
                 )
 
+                val latitude = lat.text.toString().toDoubleOrNull()
+                val longitude = lon.text.toString().toDoubleOrNull()
+
+                if (latitude != null && longitude != null &&
+                    latitude in -90.0..90.0 &&
+                    longitude in -180.0..180.0
+                ) {
+                    intent.putExtra("latitude", latitude)
+                    intent.putExtra("longitude", longitude)
+                }
+
                 locationPicker.launch(intent)
             }
 
