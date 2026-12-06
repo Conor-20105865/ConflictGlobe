@@ -1,6 +1,7 @@
 package com.example.conflictglobe
 
 import android.app.DatePickerDialog
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.ArrayAdapter
@@ -15,16 +16,18 @@ import java.util.Calendar
 import java.util.Locale
 //handles the form used for adding and editing records
 //screen for adding and editing a conflict entry
-class AddEditConflictActivity : AppCompatActivity() {
+class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
 
     private var id: Long = -1
     private var date = ""
     private var selectedImageUri: Uri? = null
     private lateinit var imagePreview: ImageView
+    private lateinit var presenter: AddEditConflictPresenter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_edit)
+        presenter = AddEditConflictPresenter(this)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         id = intent.getLongExtra("id", -1)
@@ -37,13 +40,53 @@ class AddEditConflictActivity : AppCompatActivity() {
         val desc = findViewById<EditText>(R.id.descriptionInput)
         imagePreview = findViewById(R.id.imageViewAdd)
 
+        val locationPicker = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val data = result.data
+
+                if (data != null &&
+                    data.hasExtra("latitude") &&
+                    data.hasExtra("longitude")
+                ) {
+                    val latitude = data.getDoubleExtra("latitude", 0.0)
+                    val longitude = data.getDoubleExtra("longitude", 0.0)
+
+                    lat.setText(latitude.toString())
+                    lon.setText(longitude.toString())
+                }
+            }
+        }
+
+        findViewById<Button>(R.id.pickLocationButton)
+            .setOnClickListener {
+                val intent = Intent(
+                    this,
+                    LocationPickerActivity::class.java
+                )
+
+                val latitude = lat.text.toString().toDoubleOrNull()
+                val longitude = lon.text.toString().toDoubleOrNull()
+
+                if (latitude != null && longitude != null &&
+                    latitude in -90.0..90.0 &&
+                    longitude in -180.0..180.0
+                ) {
+                    intent.putExtra("latitude", latitude)
+                    intent.putExtra("longitude", longitude)
+                }
+
+                locationPicker.launch(intent)
+            }
+
         val imagePicker =
             registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                 if (uri != null) {
                     try {
                         contentResolver.takePersistableUriPermission(
                             uri,
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
                         )
                     } catch (_: SecurityException) {
 
@@ -90,9 +133,6 @@ class AddEditConflictActivity : AppCompatActivity() {
             severities
         )
 
-        // Load existing conflict data if we are editing
-        ConflictStore.load(this)
-
         ConflictStore.byId(id)?.let { c ->
             name.setText(c.name)
             region.setText(c.region)
@@ -108,7 +148,9 @@ class AddEditConflictActivity : AppCompatActivity() {
             lon.setText(c.longitude?.toString() ?: "")
             desc.setText(c.description)
 
-            selectedImageUri = c.imageUri?.let { Uri.parse(it) }
+            selectedImageUri = ConflictImageStore
+                .load(this, c.id)
+                ?.let { Uri.parse(it) }
             if (selectedImageUri != null) {
                 imagePreview.setImageURI(selectedImageUri)
             } else {
@@ -140,46 +182,39 @@ class AddEditConflictActivity : AppCompatActivity() {
 
         //handle clicky on save button
         findViewById<Button>(R.id.saveButton).setOnClickListener {
-            try {
-                //make conflict object from form inputs
-                val conflict = Conflict(
-                    id = if (id == -1L) System.currentTimeMillis() else id,
-                    name = name.text.toString().trim(),
-                    region = region.text.toString().trim(),
-                    startDate = date,
-                    status = status.selectedItem.toString(),
-                    severity = severity.selectedItem.toString(),
-                    latitude = lat.text.toString().toDoubleOrNull(),
-                    longitude = lon.text.toString().toDoubleOrNull(),
-                    description = desc.text.toString().trim(),
-                    imageUri = selectedImageUri?.toString()
-                )
 
-                //validate before actually saving
-                conflict.validate()
+            val conflict = Conflict(
+                id = if (id == -1L) System.currentTimeMillis() else id,
+                name = name.text.toString().trim(),
+                region = region.text.toString().trim(),
+                startDate = date,
+                status = status.selectedItem.toString(),
+                severity = severity.selectedItem.toString(),
+                latitude = lat.text.toString().toDoubleOrNull(),
+                longitude = lon.text.toString().toDoubleOrNull(),
+                description = desc.text.toString().trim(),
+                imageUri = selectedImageUri?.toString()
+            )
 
-                //update existing entry or add as new
-                val index = ConflictStore.conflicts.indexOfFirst {
-                    it.id == conflict.id
-                }
-
-                if (index >= 0) {
-                    ConflictStore.conflicts[index] = conflict
-                } else {
-                    ConflictStore.conflicts.add(conflict)
-                }
-
-                ConflictStore.save(this)
-
-                finish()
-            } catch (e: IllegalArgumentException) {
-                Toast.makeText(
-                    this,
-                    e.message ?: "Please check the entered values.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+            findViewById<Button>(R.id.saveButton).isEnabled = false
+            presenter.saveConflict(applicationContext, conflict)
         }
+    }
+
+    override fun onConflictSaved() {
+        finish()
+    }
+
+    override fun showError(message: String) {
+        if (isFinishing || isDestroyed) return
+
+        findViewById<Button>(R.id.saveButton).isEnabled = true
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     override fun onSupportNavigateUp(): Boolean {

@@ -1,21 +1,28 @@
 package com.example.conflictglobe
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.firebase.auth.FirebaseAuth
 //displays a conflicts full info with edit and delet options
 // Screen that displays the details of a specific conflict
-class ConflictDetailActivity : AppCompatActivity() {
+class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
 
     // Store the ID of the conflict we want to view
     private var id: Long = -1
+    private lateinit var presenter: ConflictDetailPresenter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_detail)
+        presenter = ConflictDetailPresenter(this)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         // Get the conflict ID passed in from the previous screen
@@ -36,13 +43,10 @@ class ConflictDetailActivity : AppCompatActivity() {
                 .setNegativeButton(getString(R.string.cancel), null)
                 .setPositiveButton(getString(R.string.delete)) { _, _ ->
 
-                    ConflictStore.conflicts.removeAll {
-                        it.id == id
-                    }
+                    findViewById<Button>(R.id.deleteButton).isEnabled = false
+                    findViewById<Button>(R.id.editButton).isEnabled = false
 
-                    ConflictStore.save(this)
-
-                    finish()
+                    presenter.deleteConflict(id)
                 }
                 .show()
         }
@@ -51,30 +55,86 @@ class ConflictDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
 
-        // Load saved data to make sure details are up to date
-        ConflictStore.load(this)
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
 
-        // Find the matching conflict. close the screen if it doesn't exist
-        val conflict = ConflictStore.byId(id) ?: run {
+        if (uid == null) {
             finish()
             return
         }
 
-        // Set screen title to the conflict name
+        findViewById<Button>(R.id.editButton).isEnabled = false
+        findViewById<Button>(R.id.deleteButton).isEnabled = false
+
+        FirestoreConflictStore.load(
+            context = applicationContext,
+            onSuccess = { conflicts ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    ConflictStore.conflicts.clear()
+                    ConflictStore.conflicts.addAll(conflicts)
+
+                    presenter.loadConflict(
+                        id,
+                        ConflictStore.conflicts
+                    )
+                }
+            },
+            onError = { message ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+    }
+
+    override fun showConflict(conflict: Conflict) {
+        findViewById<Button>(R.id.editButton).isEnabled = true
+        findViewById<Button>(R.id.deleteButton).isEnabled = true
+
         title = conflict.name
 
-        // Fallback text if start date isnt given
-        val startDateStr =
-            conflict.startDate.ifBlank { getString(R.string.not_set) }
+        val imageView =
+            findViewById<ImageView>(R.id.conflictDetailImage)
 
-        // Fallback text if latitude or longitude are missing
+        imageView.setImageDrawable(null)
+
+        if (conflict.imageUri != null) {
+            try {
+                imageView.setImageURI(
+                    Uri.parse(conflict.imageUri)
+                )
+
+                imageView.visibility =
+                    if (imageView.drawable != null)
+                        View.VISIBLE
+                    else
+                        View.GONE
+
+            } catch (_: Exception) {
+                imageView.visibility = View.GONE
+            }
+        } else {
+            imageView.visibility = View.GONE
+        }
+
+        val startDateStr =
+            conflict.startDate.ifBlank {
+                getString(R.string.not_set)
+            }
+
         val latStr =
             conflict.latitude?.toString() ?: "—"
 
         val lonStr =
             conflict.longitude?.toString() ?: "—"
 
-        // Format and display all the details inside the text view
         findViewById<TextView>(R.id.detailText).text =
             getString(
                 R.string.detail_format,
@@ -86,6 +146,30 @@ class ConflictDetailActivity : AppCompatActivity() {
                 lonStr,
                 conflict.description
             )
+    }
+
+    override fun onConflictNotFound() {
+        finish()
+    }
+
+    override fun onConflictDeleted() {
+        if (isFinishing || isDestroyed) return
+
+        ConflictImageStore.delete(applicationContext, id)
+        finish()
+    }
+
+    override fun showError(message: String) {
+        if (isFinishing || isDestroyed) return
+
+        findViewById<Button>(R.id.deleteButton).isEnabled = true
+        findViewById<Button>(R.id.editButton).isEnabled = true
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     override fun onSupportNavigateUp(): Boolean {

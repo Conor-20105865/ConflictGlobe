@@ -77,6 +77,13 @@
             android:inputType="numberDecimal|numberSigned"
             android:minHeight="48dp" />
 
+        <Button
+            android:id="@+id/pickLocationButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Select Location on Map"
+            android:layout_marginTop="8dp" />
+
         <EditText
             android:id="@+id/descriptionInput"
             android:layout_width="match_parent"

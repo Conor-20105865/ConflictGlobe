@@ -4,26 +4,41 @@ import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.ActionBarDrawerToggle
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.navigation.NavigationView
+import com.google.firebase.auth.FirebaseAuth
 //displays conflicts and handles search and filter
 // main screen to show list of conflicts
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), ConflictListView {
 
     // adapter for managing recyclerview list
     private lateinit var adapter: ConflictAdapter
     private lateinit var search: EditText
     private lateinit var filter: Spinner
+    private lateinit var presenter: ConflictListPresenter
+    private lateinit var drawerLayout: DrawerLayout
+    private lateinit var drawerToggle: ActionBarDrawerToggle
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        presenter = ConflictListPresenter(this)
 
         search = findViewById(R.id.searchInput)
         filter = findViewById(R.id.statusFilter)
@@ -55,9 +70,6 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {
             }
         }
-
-        // load saved data into memory
-        ConflictStore.load(this)
 
         // setup list adapter
         adapter = ConflictAdapter(ConflictStore.conflicts) { conflict ->
@@ -96,15 +108,6 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        findViewById<View>(R.id.statsButton).setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    GlobeStatsActivity::class.java
-                )
-            )
-        }
-
         findViewById<View>(R.id.addButton).setOnClickListener {
             startActivity(
                 Intent(
@@ -113,44 +116,206 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
+
+        setupNavigationDrawer()
+    }
+
+    private fun setupNavigationDrawer() {
+
+        drawerLayout = findViewById(R.id.drawerLayout)
+
+        val navigationView =
+            findViewById<NavigationView>(R.id.navigationView)
+
+        drawerToggle = ActionBarDrawerToggle(
+            this,
+            drawerLayout,
+            R.string.drawer_open,
+            R.string.drawer_close
+        )
+
+        drawerLayout.addDrawerListener(drawerToggle)
+
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
+        drawerToggle.syncState()
+
+        val header = navigationView.getHeaderView(0)
+
+        header.findViewById<TextView>(R.id.navUserEmail).text =
+            FirebaseAuth.getInstance().currentUser?.email ?: ""
+
+        navigationView.setCheckedItem(R.id.nav_conflicts)
+
+        navigationView.setNavigationItemSelectedListener { item ->
+
+            drawerLayout.closeDrawer(GravityCompat.START)
+
+            when (item.itemId) {
+
+                R.id.nav_conflicts -> {
+                    true
+                }
+
+                R.id.nav_globe -> {
+                    startActivity(
+                        Intent(this, GlobeStatsActivity::class.java)
+                    )
+                    true
+                }
+
+                R.id.nav_theme -> {
+                    showThemeDialog()
+                    true
+                }
+
+                R.id.nav_logout -> {
+                    logout()
+                    true
+                }
+
+                else -> false
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                        drawerLayout.closeDrawer(GravityCompat.START)
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        )
+    }
+
+    private fun showThemeDialog() {
+
+        val options = arrayOf(
+            "Light",
+            "Dark",
+            "System default"
+        )
+
+        val modes = intArrayOf(
+            AppCompatDelegate.MODE_NIGHT_NO,
+            AppCompatDelegate.MODE_NIGHT_YES,
+            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        )
+
+        val currentMode = ThemePreferences.getMode(this)
+        val selectedIndex = modes.indexOf(currentMode)
+
+        AlertDialog.Builder(this)
+            .setTitle("Application appearance")
+            .setSingleChoiceItems(
+                options,
+                selectedIndex
+            ) { dialog, which ->
+
+                dialog.dismiss()
+
+                ThemePreferences.setMode(
+                    applicationContext,
+                    modes[which]
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+
+        if (drawerToggle.onOptionsItemSelected(item)) {
+            return true
+        }
+
+        return super.onOptionsItemSelected(item)
     }
 
     // refresh data when you come back to this screen
     override fun onResume() {
         super.onResume()
 
-        ConflictStore.load(this)
-
-        // update the list if the adapter is ready
-        if (::adapter.isInitialized) {
-            refresh()
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            logout()
+            return
         }
+
+        loadConflicts()
+    }
+
+    private fun loadConflicts() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+            ?: return
+
+        ConflictStore.conflicts.clear()
+        refresh()
+
+        FirestoreConflictStore.load(
+            this,
+            onSuccess = { conflicts ->
+
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    ConflictStore.conflicts.clear()
+                    ConflictStore.conflicts.addAll(conflicts)
+
+                    refresh()
+                }
+            },
+            onError = { message ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+    }
+
+    private fun logout() {
+        ConflictStore.conflicts.clear()
+        FirebaseAuth.getInstance().signOut()
+
+        val intent = Intent(this, LoginActivity::class.java)
+
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+        startActivity(intent)
+        finish()
     }
 
     // filters the conflicts list based on current search text
     private fun refresh() {
-        val q = search.text.toString().trim()
+        if (!::adapter.isInitialized) return
+
+        val query = search.text.toString()
 
         val selectedStatus =
             filter.selectedItem?.toString()
                 ?: getString(R.string.all_statuses)
 
-        val allStatuses = getString(R.string.all_statuses)
+        presenter.filterConflicts(
+            ConflictStore.conflicts,
+            query,
+            selectedStatus,
+            getString(R.string.all_statuses)
+        )
+    }
 
-        val filtered = ConflictStore.conflicts.filter { item ->
-
-            val matchesQuery =
-                q.isBlank() ||
-                        item.name.contains(q, ignoreCase = true) ||
-                        item.region.contains(q, ignoreCase = true)
-
-            val matchesStatus =
-                selectedStatus == allStatuses ||
-                        item.status == selectedStatus
-
-            matchesQuery && matchesStatus
-        }
-
-        adapter.update(filtered)
+    override fun showConflicts(conflicts: List<Conflict>) {
+        adapter.update(conflicts)
     }
 }

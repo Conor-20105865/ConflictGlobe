@@ -10,4 +10,21 @@
 
     </style>
 
+    <style name="Theme.ConflictGlobe.Splash"
+        parent="Theme.SplashScreen">
+
+        <item name="windowSplashScreenBackground">
+            @color/primary_dark
+        </item>
+
+        <item name="windowSplashScreenAnimatedIcon">
+            @mipmap/ic_launcher
+        </item>
+
+        <item name="postSplashScreenTheme">
+            @style/Theme.ConflictGlobe
+        </item>
+
+    </style>
+
 </resources>
