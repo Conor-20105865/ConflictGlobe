@@ -10,6 +10,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.camera.CameraPosition
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -39,10 +40,20 @@ class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
         mapView.getMapAsync { map ->
             conflictMap = map
 
+            val globeStyle = assets.open("globe_style.json")
+                .bufferedReader()
+                .use { it.readText() }
+
             map.setStyle(
-                Style.Builder()
-                    .fromUri("https://tiles.openfreemap.org/styles/liberty")
+                Style.Builder().fromJson(globeStyle)
             ) {
+                map.cameraPosition = CameraPosition.Builder()
+                    .target(LatLng(20.0, 0.0))
+                    .zoom(1.0)
+                    .build()
+
+                map.uiSettings.isRotateGesturesEnabled = true
+
                 mapReady = true
                 refreshMarkers()
             }
