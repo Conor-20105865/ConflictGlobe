@@ -14,7 +14,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -162,6 +164,11 @@ class MainActivity : AppCompatActivity(), ConflictListView {
                     true
                 }
 
+                R.id.nav_theme -> {
+                    showThemeDialog()
+                    true
+                }
+
                 R.id.nav_logout -> {
                     logout()
                     true
@@ -185,6 +192,41 @@ class MainActivity : AppCompatActivity(), ConflictListView {
                 }
             }
         )
+    }
+
+    private fun showThemeDialog() {
+
+        val options = arrayOf(
+            "Light",
+            "Dark",
+            "System default"
+        )
+
+        val modes = intArrayOf(
+            AppCompatDelegate.MODE_NIGHT_NO,
+            AppCompatDelegate.MODE_NIGHT_YES,
+            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        )
+
+        val currentMode = ThemePreferences.getMode(this)
+        val selectedIndex = modes.indexOf(currentMode)
+
+        AlertDialog.Builder(this)
+            .setTitle("Application appearance")
+            .setSingleChoiceItems(
+                options,
+                selectedIndex
+            ) { dialog, which ->
+
+                dialog.dismiss()
+
+                ThemePreferences.setMode(
+                    applicationContext,
+                    modes[which]
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
