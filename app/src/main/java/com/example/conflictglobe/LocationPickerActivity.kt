@@ -10,6 +10,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraUpdateFactory
 
 class LocationPickerActivity : AppCompatActivity() {
 
@@ -41,6 +42,32 @@ class LocationPickerActivity : AppCompatActivity() {
                 Style.Builder()
                     .fromUri("https://tiles.openfreemap.org/styles/liberty")
             ) {
+                if (intent.hasExtra("latitude") &&
+                    intent.hasExtra("longitude")
+                ) {
+                    val latitude = intent.getDoubleExtra("latitude", 0.0)
+                    val longitude = intent.getDoubleExtra("longitude", 0.0)
+
+                    val point = LatLng(latitude, longitude)
+
+                    selectedLocation = point
+
+                    map.addMarker(
+                        MarkerOptions()
+                            .position(point)
+                            .title("Selected Location")
+                    )
+
+                    map.moveCamera(
+                        CameraUpdateFactory.newLatLngZoom(point, 5.0)
+                    )
+
+                    locationText.text =
+                        "Latitude: $latitude\nLongitude: $longitude"
+
+                    confirmButton.isEnabled = true
+                }
+
                 map.addOnMapClickListener { point ->
 
                     selectedLocation = point
