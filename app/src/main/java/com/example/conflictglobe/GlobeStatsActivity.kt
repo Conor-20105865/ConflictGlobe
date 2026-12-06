@@ -6,6 +6,8 @@ import androidx.appcompat.app.AppCompatActivity
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.geometry.LatLng
 
 class GlobeStatsActivity : AppCompatActivity() {
 
@@ -19,16 +21,32 @@ class GlobeStatsActivity : AppCompatActivity() {
         mapView = findViewById(R.id.mapView)
         mapView.onCreate(savedInstanceState)
 
+        ConflictStore.load(this)
+
         mapView.getMapAsync { map ->
             map.setStyle(
                 Style.Builder()
                     .fromUri("https://tiles.openfreemap.org/styles/liberty")
-            )
+            ) {
+                ConflictStore.conflicts.forEach { conflict ->
+                    val lat = conflict.latitude
+                    val lon = conflict.longitude
+
+                    if (lat != null && lon != null && conflict.isValid()) {
+                        map.addMarker(
+                            MarkerOptions()
+                                .position(LatLng(lat, lon))
+                                .title(conflict.name)
+                                .snippet(conflict.severity)
+                        )
+                    }
+                }
+            }
         }
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.globe_stats_title)
 
-        ConflictStore.load(this)
+
 
         val total = ConflictStore.conflicts.size
         val active = ConflictStore.conflicts.count { it.status.equals("Active", ignoreCase = true) }
