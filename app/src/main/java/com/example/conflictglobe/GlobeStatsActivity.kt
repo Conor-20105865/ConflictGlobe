@@ -2,6 +2,7 @@ package com.example.conflictglobe
 
 import android.os.Bundle
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
@@ -16,6 +17,7 @@ import android.graphics.Color
 import org.maplibre.android.annotations.IconFactory
 import android.content.Intent
 import org.maplibre.android.annotations.Marker
+import com.google.firebase.auth.FirebaseAuth
 
 class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
 
@@ -33,8 +35,6 @@ class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
 
         mapView = findViewById(R.id.mapView)
         mapView.onCreate(savedInstanceState)
-
-        ConflictStore.load(this)
 
         mapView.getMapAsync { map ->
             conflictMap = map
@@ -63,8 +63,6 @@ class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
         }
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.globe_stats_title)
-
-        presenter.refreshStats(ConflictStore.conflicts)
     }
 
     private val markerConflicts = mutableMapOf<Marker, Long>()
@@ -156,9 +154,45 @@ class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
         super.onResume()
         mapView.onResume()
 
-        ConflictStore.load(this)
+        loadConflicts()
+    }
+
+    private fun loadConflicts() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+
+        if (uid == null) {
+            finish()
+            return
+        }
+
+        ConflictStore.conflicts.clear()
         refreshMarkers()
         presenter.refreshStats(ConflictStore.conflicts)
+
+        FirestoreConflictStore.load(
+            onSuccess = { conflicts ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    ConflictStore.conflicts.clear()
+                    ConflictStore.conflicts.addAll(conflicts)
+
+                    refreshMarkers()
+                    presenter.refreshStats(ConflictStore.conflicts)
+                }
+            },
+            onError = { message ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
     }
 
     override fun onPause() {

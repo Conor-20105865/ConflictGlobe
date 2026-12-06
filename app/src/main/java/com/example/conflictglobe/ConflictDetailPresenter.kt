@@ -19,16 +19,15 @@ class ConflictDetailPresenter(
         }
     }
 
-    fun deleteConflict(
-        id: Long,
-        conflicts: MutableList<Conflict>,
-        persist: () -> Unit
-    ) {
-        conflicts.removeAll {
-            it.id == id
-        }
-
-        persist()
-        view.onConflictDeleted()
+    fun deleteConflict(id: Long) {
+        FirestoreConflictStore.delete(
+            id,
+            onSuccess = {
+                view.onConflictDeleted()
+            },
+            onError = { message ->
+                view.showError(message)
+            }
+        )
     }
 }

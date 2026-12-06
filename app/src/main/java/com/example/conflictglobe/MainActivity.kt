@@ -9,6 +9,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -58,9 +59,6 @@ class MainActivity : AppCompatActivity(), ConflictListView {
             override fun onNothingSelected(parent: AdapterView<*>?) {
             }
         }
-
-        // load saved data into memory
-        ConflictStore.load(this)
 
         // setup list adapter
         adapter = ConflictAdapter(ConflictStore.conflicts) { conflict ->
@@ -131,15 +129,44 @@ class MainActivity : AppCompatActivity(), ConflictListView {
             return
         }
 
-        ConflictStore.load(this)
+        loadConflicts()
+    }
 
-        // update the list if the adapter is ready
-        if (::adapter.isInitialized) {
-            refresh()
-        }
+    private fun loadConflicts() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+            ?: return
+
+        ConflictStore.conflicts.clear()
+        refresh()
+
+        FirestoreConflictStore.load(
+            onSuccess = { conflicts ->
+
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    ConflictStore.conflicts.clear()
+                    ConflictStore.conflicts.addAll(conflicts)
+
+                    refresh()
+                }
+            },
+            onError = { message ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
     }
 
     private fun logout() {
+        ConflictStore.conflicts.clear()
         FirebaseAuth.getInstance().signOut()
 
         val intent = Intent(this, LoginActivity::class.java)
