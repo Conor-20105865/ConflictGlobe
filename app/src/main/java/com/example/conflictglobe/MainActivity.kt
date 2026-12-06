@@ -12,6 +12,7 @@ import android.widget.Spinner
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.firebase.auth.FirebaseAuth
 //displays conflicts and handles search and filter
 // main screen to show list of conflicts
 class MainActivity : AppCompatActivity(), ConflictListView {
@@ -115,11 +116,20 @@ class MainActivity : AppCompatActivity(), ConflictListView {
                 )
             )
         }
+
+        findViewById<View>(R.id.logoutButton).setOnClickListener {
+            logout()
+        }
     }
 
     // refresh data when you come back to this screen
     override fun onResume() {
         super.onResume()
+
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            logout()
+            return
+        }
 
         ConflictStore.load(this)
 
@@ -127,6 +137,18 @@ class MainActivity : AppCompatActivity(), ConflictListView {
         if (::adapter.isInitialized) {
             refresh()
         }
+    }
+
+    private fun logout() {
+        FirebaseAuth.getInstance().signOut()
+
+        val intent = Intent(this, LoginActivity::class.java)
+
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+        startActivity(intent)
+        finish()
     }
 
     // filters the conflicts list based on current search text
