@@ -17,10 +17,11 @@ import org.maplibre.android.annotations.IconFactory
 import android.content.Intent
 import org.maplibre.android.annotations.Marker
 
-class GlobeStatsActivity : AppCompatActivity() {
+class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
 
     private var conflictMap: MapLibreMap? = null
     private var mapReady = false
+    private lateinit var presenter: GlobeStatsPresenter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +29,7 @@ class GlobeStatsActivity : AppCompatActivity() {
         MapLibre.getInstance(this)
 
         setContentView(R.layout.activity_globe_stats)
+        presenter = GlobeStatsPresenter(this)
 
         mapView = findViewById(R.id.mapView)
         mapView.onCreate(savedInstanceState)
@@ -62,7 +64,7 @@ class GlobeStatsActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.globe_stats_title)
 
-        refreshStats()
+        presenter.refreshStats(ConflictStore.conflicts)
     }
 
     private val markerConflicts = mutableMapOf<Marker, Long>()
@@ -98,18 +100,12 @@ class GlobeStatsActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshStats() {
-        val total = ConflictStore.conflicts.size
-        val active = ConflictStore.conflicts.count {
-            it.status.equals("Active", ignoreCase = true)
-        }
-        val ceasefire = ConflictStore.conflicts.count {
-            it.status.equals("Ceasefire", ignoreCase = true)
-        }
-        val ended = ConflictStore.conflicts.count {
-            it.status.equals("Ended", ignoreCase = true)
-        }
-
+    override fun showStats(
+        total: Int,
+        active: Int,
+        ceasefire: Int,
+        ended: Int
+    ) {
         findViewById<TextView>(R.id.totalText).text =
             getString(R.string.total_conflicts_label, total)
 
@@ -162,7 +158,7 @@ class GlobeStatsActivity : AppCompatActivity() {
 
         ConflictStore.load(this)
         refreshMarkers()
-        refreshStats()
+        presenter.refreshStats(ConflictStore.conflicts)
     }
 
     override fun onPause() {
