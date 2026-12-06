@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -21,11 +22,12 @@ import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.navigation.NavigationView
 import com.google.firebase.auth.FirebaseAuth
 //displays conflicts and handles search and filter
 // main screen to show list of conflicts
-class MainActivity : AppCompatActivity(), ConflictListView {
+class MainActivity : AppCompatActivity(), ConflictListView, ExternalConflictView {
 
     // adapter for managing recyclerview list
     private lateinit var adapter: ConflictAdapter
@@ -34,6 +36,11 @@ class MainActivity : AppCompatActivity(), ConflictListView {
     private lateinit var presenter: ConflictListPresenter
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var drawerToggle: ActionBarDrawerToggle
+    private lateinit var externalPresenter: ExternalConflictPresenter
+    private lateinit var externalAdapter: ExternalConflictAdapter
+
+    private var showingExternal = false
+    private var externalLoading = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,6 +125,7 @@ class MainActivity : AppCompatActivity(), ConflictListView {
         }
 
         setupNavigationDrawer()
+        setupExternalConflicts()
     }
 
     private fun setupNavigationDrawer() {
@@ -192,6 +200,90 @@ class MainActivity : AppCompatActivity(), ConflictListView {
                 }
             }
         )
+    }
+
+    private fun setupExternalConflicts() {
+
+        externalPresenter = ExternalConflictPresenter(this)
+
+        externalAdapter = ExternalConflictAdapter(emptyList()) { conflict ->
+
+            Toast.makeText(
+                this,
+                conflict.name,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        findViewById<RecyclerView>(R.id.externalConflictList).apply {
+
+            layoutManager = LinearLayoutManager(this@MainActivity)
+
+            adapter = externalAdapter
+        }
+
+        val toggle = findViewById<MaterialButtonToggleGroup>(
+            R.id.conflictSourceToggle
+        )
+
+        toggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+
+            if (isChecked) {
+
+                switchConflictSource(
+                    checkedId == R.id.externalConflictsButton
+                )
+            }
+        }
+
+        findViewById<View>(R.id.refreshExternalButton)
+            .setOnClickListener {
+
+                externalPresenter.load(
+                    applicationContext,
+                    forceRefresh = true
+                )
+            }
+    }
+
+    private fun switchConflictSource(external: Boolean) {
+
+        showingExternal = external
+
+        findViewById<View>(R.id.conflictList).visibility =
+            if (external) View.GONE else View.VISIBLE
+
+        findViewById<View>(R.id.externalConflictList).visibility =
+            if (external) View.VISIBLE else View.GONE
+
+        findViewById<View>(R.id.statusFilter).visibility =
+            if (external) View.GONE else View.VISIBLE
+
+        findViewById<View>(R.id.addButton).visibility =
+            if (external) View.GONE else View.VISIBLE
+
+        findViewById<View>(R.id.refreshExternalButton).visibility =
+            if (external) View.VISIBLE else View.GONE
+
+        findViewById<View>(R.id.externalSourceInfo).visibility =
+            if (external) View.VISIBLE else View.GONE
+
+        findViewById<View>(R.id.externalLoading).visibility =
+            if (external && externalLoading)
+                View.VISIBLE
+            else
+                View.GONE
+
+        search.text.clear()
+
+        if (external) {
+
+            externalPresenter.load(applicationContext)
+
+        } else {
+
+            refresh()
+        }
     }
 
     private fun showThemeDialog() {
@@ -301,6 +393,17 @@ class MainActivity : AppCompatActivity(), ConflictListView {
     private fun refresh() {
         if (!::adapter.isInitialized) return
 
+        if (showingExternal) {
+
+            if (::externalPresenter.isInitialized) {
+                externalPresenter.search(
+                    search.text.toString()
+                )
+            }
+
+            return
+        }
+
         val query = search.text.toString()
 
         val selectedStatus =
@@ -317,5 +420,45 @@ class MainActivity : AppCompatActivity(), ConflictListView {
 
     override fun showConflicts(conflicts: List<Conflict>) {
         adapter.update(conflicts)
+    }
+
+    override fun showExternalConflicts(
+        conflicts: List<ExternalConflict>
+    ) {
+        externalAdapter.update(conflicts)
+    }
+
+    override fun showExternalLoading(isLoading: Boolean) {
+
+        externalLoading = isLoading
+
+        findViewById<ProgressBar>(R.id.externalLoading).visibility =
+            if (isLoading && showingExternal)
+                View.VISIBLE
+            else
+                View.GONE
+
+        findViewById<View>(R.id.refreshExternalButton).isEnabled =
+            !isLoading
+    }
+
+    override fun showExternalError(message: String) {
+
+        if (!showingExternal) return
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    override fun onDestroy() {
+
+        if (::externalPresenter.isInitialized) {
+            externalPresenter.destroy()
+        }
+
+        super.onDestroy()
     }
 }
