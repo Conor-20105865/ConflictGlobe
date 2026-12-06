@@ -1,5 +1,6 @@
 package com.example.conflictglobe
 
+import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -72,6 +73,7 @@ object FirestoreConflictStore {
     }
 
     fun load(
+        context: Context,
         onSuccess: (List<Conflict>) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -86,10 +88,11 @@ object FirestoreConflictStore {
             .addOnSuccessListener { result ->
 
                 val conflicts = result.documents.mapNotNull { doc ->
+                    val id = doc.getLong("id")
+                        ?: return@mapNotNull null
 
                     Conflict(
-                        id = doc.getLong("id")
-                            ?: return@mapNotNull null,
+                        id = id,
                         name = doc.getString("name") ?: "",
                         region = doc.getString("region") ?: "",
                         startDate = doc.getString("startDate") ?: "",
@@ -98,7 +101,7 @@ object FirestoreConflictStore {
                         latitude = doc.getDouble("latitude"),
                         longitude = doc.getDouble("longitude"),
                         description = doc.getString("description") ?: "",
-                        imageUri = null
+                        imageUri = ConflictImageStore.load(context, id)
                     )
                 }
 

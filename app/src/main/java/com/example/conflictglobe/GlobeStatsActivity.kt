@@ -170,6 +170,7 @@ class GlobeStatsActivity : AppCompatActivity(), GlobeStatsView {
         presenter.refreshStats(ConflictStore.conflicts)
 
         FirestoreConflictStore.load(
+            context = applicationContext,
             onSuccess = { conflicts ->
                 if (!isFinishing && !isDestroyed &&
                     FirebaseAuth.getInstance().currentUser?.uid == uid

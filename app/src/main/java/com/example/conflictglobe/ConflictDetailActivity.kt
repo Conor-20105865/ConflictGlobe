@@ -1,8 +1,11 @@
 package com.example.conflictglobe
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -63,6 +66,7 @@ class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
         findViewById<Button>(R.id.deleteButton).isEnabled = false
 
         FirestoreConflictStore.load(
+            context = applicationContext,
             onSuccess = { conflicts ->
                 if (!isFinishing && !isDestroyed &&
                     FirebaseAuth.getInstance().currentUser?.uid == uid
@@ -96,6 +100,30 @@ class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
 
         title = conflict.name
 
+        val imageView =
+            findViewById<ImageView>(R.id.conflictDetailImage)
+
+        imageView.setImageDrawable(null)
+
+        if (conflict.imageUri != null) {
+            try {
+                imageView.setImageURI(
+                    Uri.parse(conflict.imageUri)
+                )
+
+                imageView.visibility =
+                    if (imageView.drawable != null)
+                        View.VISIBLE
+                    else
+                        View.GONE
+
+            } catch (_: Exception) {
+                imageView.visibility = View.GONE
+            }
+        } else {
+            imageView.visibility = View.GONE
+        }
+
         val startDateStr =
             conflict.startDate.ifBlank {
                 getString(R.string.not_set)
@@ -125,6 +153,9 @@ class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
     }
 
     override fun onConflictDeleted() {
+        if (isFinishing || isDestroyed) return
+
+        ConflictImageStore.delete(applicationContext, id)
         finish()
     }
 
