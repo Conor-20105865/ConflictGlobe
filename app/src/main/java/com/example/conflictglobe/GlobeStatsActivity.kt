@@ -8,6 +8,11 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.geometry.LatLng
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Color
+import org.maplibre.android.annotations.IconFactory
 
 class GlobeStatsActivity : AppCompatActivity() {
 
@@ -38,6 +43,13 @@ class GlobeStatsActivity : AppCompatActivity() {
                                 .position(LatLng(lat, lon))
                                 .title(conflict.name)
                                 .snippet(conflict.severity)
+                                .icon(
+                                    IconFactory.getInstance(this).fromBitmap(
+                                        createMarkerBitmap(
+                                            getSeverityColor(conflict.severity)
+                                        )
+                                    )
+                                )
                         )
                     }
                 }
@@ -59,6 +71,33 @@ class GlobeStatsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.endedText).text = "Ended Conflicts: $ended"
     }
 
+
+    private fun getSeverityColor(severity: String): Int {
+        return when (severity.lowercase()) {
+            "low" -> Color.parseColor("#22C55E")
+            "medium" -> Color.parseColor("#EAB308")
+            "high" -> Color.parseColor("#F97316")
+            "critical" -> Color.parseColor("#DC2626")
+            else -> Color.GRAY
+        }
+    }
+
+    private fun createMarkerBitmap(color: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(
+            48, 48, Bitmap.Config.ARGB_8888
+        )
+
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        paint.color = Color.WHITE
+        canvas.drawCircle(24f, 24f, 23f, paint)
+
+        paint.color = color
+        canvas.drawCircle(24f, 24f, 19f, paint)
+
+        return bitmap
+    }
     private lateinit var mapView: MapView
 
     override fun onStart() {
