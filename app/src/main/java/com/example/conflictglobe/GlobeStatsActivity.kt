@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.geometry.LatLng
 import android.graphics.Bitmap
@@ -17,6 +18,9 @@ import android.content.Intent
 import org.maplibre.android.annotations.Marker
 
 class GlobeStatsActivity : AppCompatActivity() {
+
+    private var conflictMap: MapLibreMap? = null
+    private var mapReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,31 +35,14 @@ class GlobeStatsActivity : AppCompatActivity() {
         ConflictStore.load(this)
 
         mapView.getMapAsync { map ->
+            conflictMap = map
+
             map.setStyle(
                 Style.Builder()
                     .fromUri("https://tiles.openfreemap.org/styles/liberty")
             ) {
-                ConflictStore.conflicts.forEach { conflict ->
-                    val lat = conflict.latitude
-                    val lon = conflict.longitude
-
-                    if (lat != null && lon != null && conflict.isValid()) {
-                        val marker = map.addMarker(
-                            MarkerOptions()
-                                .position(LatLng(lat, lon))
-                                .title(conflict.name)
-                                .snippet(conflict.severity)
-                                .icon(
-                                    IconFactory.getInstance(this).fromBitmap(
-                                        createMarkerBitmap(
-                                            getSeverityColor(conflict.severity)
-                                        )
-                                    )
-                                )
-                        )
-                        markerConflicts[marker] = conflict.id
-                    }
-                }
+                mapReady = true
+                refreshMarkers()
             }
 
             map.setOnInfoWindowClickListener { marker ->
@@ -75,21 +62,66 @@ class GlobeStatsActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         title = getString(R.string.globe_stats_title)
 
-
-
-        val total = ConflictStore.conflicts.size
-        val active = ConflictStore.conflicts.count { it.status.equals("Active", ignoreCase = true) }
-        val ceasefire = ConflictStore.conflicts.count { it.status.equals("Ceasefire", ignoreCase = true) }
-        val ended = ConflictStore.conflicts.count { it.status.equals("Ended", ignoreCase = true) }
-
-        findViewById<TextView>(R.id.totalText).text = getString(R.string.total_conflicts_label, total)
-        findViewById<TextView>(R.id.activeText).text = "Active Conflicts: $active"
-        findViewById<TextView>(R.id.ceasefireText).text = "Ceasefire Conflicts: $ceasefire"
-        findViewById<TextView>(R.id.endedText).text = "Ended Conflicts: $ended"
+        refreshStats()
     }
 
     private val markerConflicts = mutableMapOf<Marker, Long>()
 
+    private fun refreshMarkers() {
+        val map = conflictMap ?: return
+        if (!mapReady) return
+
+        map.clear()
+        markerConflicts.clear()
+
+        ConflictStore.conflicts.forEach { conflict ->
+            val lat = conflict.latitude
+            val lon = conflict.longitude
+
+            if (lat != null && lon != null && conflict.isValid()) {
+                val marker = map.addMarker(
+                    MarkerOptions()
+                        .position(LatLng(lat, lon))
+                        .title(conflict.name)
+                        .snippet(conflict.severity)
+                        .icon(
+                            IconFactory.getInstance(this).fromBitmap(
+                                createMarkerBitmap(
+                                    getSeverityColor(conflict.severity)
+                                )
+                            )
+                        )
+                )
+
+                markerConflicts[marker] = conflict.id
+            }
+        }
+    }
+
+    private fun refreshStats() {
+        val total = ConflictStore.conflicts.size
+        val active = ConflictStore.conflicts.count {
+            it.status.equals("Active", ignoreCase = true)
+        }
+        val ceasefire = ConflictStore.conflicts.count {
+            it.status.equals("Ceasefire", ignoreCase = true)
+        }
+        val ended = ConflictStore.conflicts.count {
+            it.status.equals("Ended", ignoreCase = true)
+        }
+
+        findViewById<TextView>(R.id.totalText).text =
+            getString(R.string.total_conflicts_label, total)
+
+        findViewById<TextView>(R.id.activeText).text =
+            "Active Conflicts: $active"
+
+        findViewById<TextView>(R.id.ceasefireText).text =
+            "Ceasefire Conflicts: $ceasefire"
+
+        findViewById<TextView>(R.id.endedText).text =
+            "Ended Conflicts: $ended"
+    }
 
     private fun getSeverityColor(severity: String): Int {
         return when (severity.lowercase()) {
@@ -127,6 +159,10 @@ class GlobeStatsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mapView.onResume()
+
+        ConflictStore.load(this)
+        refreshMarkers()
+        refreshStats()
     }
 
     override fun onPause() {
