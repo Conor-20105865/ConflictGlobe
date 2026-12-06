@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
     implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.drawerlayout:drawerlayout:1.2.0")
     // MapLibre for interactive conflict mapping
     implementation("org.maplibre.gl:android-sdk:11.11.0")
     // Firebase dependencies

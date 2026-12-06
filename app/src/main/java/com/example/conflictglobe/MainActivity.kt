@@ -4,15 +4,22 @@ import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.navigation.NavigationView
 import com.google.firebase.auth.FirebaseAuth
 //displays conflicts and handles search and filter
 // main screen to show list of conflicts
@@ -23,6 +30,8 @@ class MainActivity : AppCompatActivity(), ConflictListView {
     private lateinit var search: EditText
     private lateinit var filter: Spinner
     private lateinit var presenter: ConflictListPresenter
+    private lateinit var drawerLayout: DrawerLayout
+    private lateinit var drawerToggle: ActionBarDrawerToggle
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,15 +106,6 @@ class MainActivity : AppCompatActivity(), ConflictListView {
             }
         })
 
-        findViewById<View>(R.id.statsButton).setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    GlobeStatsActivity::class.java
-                )
-            )
-        }
-
         findViewById<View>(R.id.addButton).setOnClickListener {
             startActivity(
                 Intent(
@@ -115,9 +115,85 @@ class MainActivity : AppCompatActivity(), ConflictListView {
             )
         }
 
-        findViewById<View>(R.id.logoutButton).setOnClickListener {
-            logout()
+        setupNavigationDrawer()
+    }
+
+    private fun setupNavigationDrawer() {
+
+        drawerLayout = findViewById(R.id.drawerLayout)
+
+        val navigationView =
+            findViewById<NavigationView>(R.id.navigationView)
+
+        drawerToggle = ActionBarDrawerToggle(
+            this,
+            drawerLayout,
+            R.string.drawer_open,
+            R.string.drawer_close
+        )
+
+        drawerLayout.addDrawerListener(drawerToggle)
+
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
+        drawerToggle.syncState()
+
+        val header = navigationView.getHeaderView(0)
+
+        header.findViewById<TextView>(R.id.navUserEmail).text =
+            FirebaseAuth.getInstance().currentUser?.email ?: ""
+
+        navigationView.setCheckedItem(R.id.nav_conflicts)
+
+        navigationView.setNavigationItemSelectedListener { item ->
+
+            drawerLayout.closeDrawer(GravityCompat.START)
+
+            when (item.itemId) {
+
+                R.id.nav_conflicts -> {
+                    true
+                }
+
+                R.id.nav_globe -> {
+                    startActivity(
+                        Intent(this, GlobeStatsActivity::class.java)
+                    )
+                    true
+                }
+
+                R.id.nav_logout -> {
+                    logout()
+                    true
+                }
+
+                else -> false
+            }
         }
+
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                        drawerLayout.closeDrawer(GravityCompat.START)
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        )
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+
+        if (drawerToggle.onOptionsItemSelected(item)) {
+            return true
+        }
+
+        return super.onOptionsItemSelected(item)
     }
 
     // refresh data when you come back to this screen
@@ -140,7 +216,7 @@ class MainActivity : AppCompatActivity(), ConflictListView {
         refresh()
 
         FirestoreConflictStore.load(
-            context = applicationContext,
+            this,
             onSuccess = { conflicts ->
 
                 if (!isFinishing && !isDestroyed &&
