@@ -1,6 +1,7 @@
 package com.example.conflictglobe
 
 import android.app.DatePickerDialog
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.ArrayAdapter
@@ -37,13 +38,42 @@ class AddEditConflictActivity : AppCompatActivity() {
         val desc = findViewById<EditText>(R.id.descriptionInput)
         imagePreview = findViewById(R.id.imageViewAdd)
 
+        val locationPicker = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val data = result.data
+
+                if (data != null &&
+                    data.hasExtra("latitude") &&
+                    data.hasExtra("longitude")
+                ) {
+                    val latitude = data.getDoubleExtra("latitude", 0.0)
+                    val longitude = data.getDoubleExtra("longitude", 0.0)
+
+                    lat.setText(latitude.toString())
+                    lon.setText(longitude.toString())
+                }
+            }
+        }
+
+        findViewById<Button>(R.id.pickLocationButton)
+            .setOnClickListener {
+                val intent = Intent(
+                    this,
+                    LocationPickerActivity::class.java
+                )
+
+                locationPicker.launch(intent)
+            }
+
         val imagePicker =
             registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                 if (uri != null) {
                     try {
                         contentResolver.takePersistableUriPermission(
                             uri,
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
                         )
                     } catch (_: SecurityException) {
 
