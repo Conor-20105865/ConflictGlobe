@@ -10,7 +10,7 @@ Developed as part of the Mobile Application Development module at SETU.
 
 [https://gitdiagram.com/conor-20105865/conflictglobe](https://gitdiagram.com/conor-20105865/conflictglobe)
 
-## Explanation Video
+## Explanation Video (old, requires regeneration)
 
 [![Watch a one-minute video tour of ConflictGlobe](https://gitdiagram.com/video-badge.svg)](https://gitdiagram.com/conor-20105865/conflictglobe/video)
 
