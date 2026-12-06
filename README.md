@@ -8,7 +8,7 @@ Developed as part of the Mobile Application Development module at SETU.
 
 ## GitDiagram
 
-https://gitdiagram.com/conor-20105865/conflictglobe
+[https://gitdiagram.com/conor-20105865/conflictglobe](https://gitdiagram.com/conor-20105865/conflictglobe)
 
 ## Explanation Video
 
