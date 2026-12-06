@@ -14,16 +14,18 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 //displays conflicts and handles search and filter
 // main screen to show list of conflicts
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), ConflictListView {
 
     // adapter for managing recyclerview list
     private lateinit var adapter: ConflictAdapter
     private lateinit var search: EditText
     private lateinit var filter: Spinner
+    private lateinit var presenter: ConflictListPresenter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        presenter = ConflictListPresenter(this)
 
         search = findViewById(R.id.searchInput)
         filter = findViewById(R.id.statusFilter)
@@ -129,28 +131,23 @@ class MainActivity : AppCompatActivity() {
 
     // filters the conflicts list based on current search text
     private fun refresh() {
-        val q = search.text.toString().trim()
+        if (!::adapter.isInitialized) return
+
+        val query = search.text.toString()
 
         val selectedStatus =
             filter.selectedItem?.toString()
                 ?: getString(R.string.all_statuses)
 
-        val allStatuses = getString(R.string.all_statuses)
+        presenter.filterConflicts(
+            ConflictStore.conflicts,
+            query,
+            selectedStatus,
+            getString(R.string.all_statuses)
+        )
+    }
 
-        val filtered = ConflictStore.conflicts.filter { item ->
-
-            val matchesQuery =
-                q.isBlank() ||
-                        item.name.contains(q, ignoreCase = true) ||
-                        item.region.contains(q, ignoreCase = true)
-
-            val matchesStatus =
-                selectedStatus == allStatuses ||
-                        item.status == selectedStatus
-
-            matchesQuery && matchesStatus
-        }
-
-        adapter.update(filtered)
+    override fun showConflicts(conflicts: List<Conflict>) {
+        adapter.update(conflicts)
     }
 }
