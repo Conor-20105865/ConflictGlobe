@@ -4,27 +4,19 @@ class AddEditConflictPresenter(
     private val view: AddEditConflictView
 ) {
 
-    fun saveConflict(
-        conflict: Conflict,
-        conflicts: MutableList<Conflict>,
-        persist: () -> Unit
-    ) {
+    fun saveConflict(conflict: Conflict) {
         try {
             conflict.validate()
 
-            val index = conflicts.indexOfFirst {
-                it.id == conflict.id
-            }
-
-            if (index >= 0) {
-                conflicts[index] = conflict
-            } else {
-                conflicts.add(conflict)
-            }
-
-            persist()
-
-            view.onConflictSaved()
+            FirestoreConflictStore.save(
+                conflict,
+                onSuccess = {
+                    view.onConflictSaved()
+                },
+                onError = { message ->
+                    view.showError(message)
+                }
+            )
 
         } catch (e: IllegalArgumentException) {
             view.showError(

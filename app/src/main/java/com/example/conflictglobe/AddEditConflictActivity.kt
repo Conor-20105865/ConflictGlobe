@@ -133,9 +133,6 @@ class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
             severities
         )
 
-        // Load existing conflict data if we are editing
-        ConflictStore.load(this)
-
         ConflictStore.byId(id)?.let { c ->
             name.setText(c.name)
             region.setText(c.region)
@@ -197,12 +194,8 @@ class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
                 imageUri = selectedImageUri?.toString()
             )
 
-            presenter.saveConflict(
-                conflict,
-                ConflictStore.conflicts
-            ) {
-                ConflictStore.save(this)
-            }
+            findViewById<Button>(R.id.saveButton).isEnabled = false
+            presenter.saveConflict(conflict)
         }
     }
 
@@ -211,6 +204,10 @@ class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
     }
 
     override fun showError(message: String) {
+        if (isFinishing || isDestroyed) return
+
+        findViewById<Button>(R.id.saveButton).isEnabled = true
+
         Toast.makeText(
             this,
             message,

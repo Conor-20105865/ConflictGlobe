@@ -4,8 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.firebase.auth.FirebaseAuth
 //displays a conflicts full info with edit and delet options
 // Screen that displays the details of a specific conflict
 class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
@@ -38,12 +40,10 @@ class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
                 .setNegativeButton(getString(R.string.cancel), null)
                 .setPositiveButton(getString(R.string.delete)) { _, _ ->
 
-                    presenter.deleteConflict(
-                        id,
-                        ConflictStore.conflicts
-                    ) {
-                        ConflictStore.save(this)
-                    }
+                    findViewById<Button>(R.id.deleteButton).isEnabled = false
+                    findViewById<Button>(R.id.editButton).isEnabled = false
+
+                    presenter.deleteConflict(id)
                 }
                 .show()
         }
@@ -52,15 +52,48 @@ class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
     override fun onResume() {
         super.onResume()
 
-        ConflictStore.load(this)
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
 
-        presenter.loadConflict(
-            id,
-            ConflictStore.conflicts
+        if (uid == null) {
+            finish()
+            return
+        }
+
+        findViewById<Button>(R.id.editButton).isEnabled = false
+        findViewById<Button>(R.id.deleteButton).isEnabled = false
+
+        FirestoreConflictStore.load(
+            onSuccess = { conflicts ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    ConflictStore.conflicts.clear()
+                    ConflictStore.conflicts.addAll(conflicts)
+
+                    presenter.loadConflict(
+                        id,
+                        ConflictStore.conflicts
+                    )
+                }
+            },
+            onError = { message ->
+                if (!isFinishing && !isDestroyed &&
+                    FirebaseAuth.getInstance().currentUser?.uid == uid
+                ) {
+                    Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         )
     }
 
     override fun showConflict(conflict: Conflict) {
+        findViewById<Button>(R.id.editButton).isEnabled = true
+        findViewById<Button>(R.id.deleteButton).isEnabled = true
+
         title = conflict.name
 
         val startDateStr =
@@ -93,6 +126,19 @@ class ConflictDetailActivity : AppCompatActivity(), ConflictDetailView {
 
     override fun onConflictDeleted() {
         finish()
+    }
+
+    override fun showError(message: String) {
+        if (isFinishing || isDestroyed) return
+
+        findViewById<Button>(R.id.deleteButton).isEnabled = true
+        findViewById<Button>(R.id.editButton).isEnabled = true
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     override fun onSupportNavigateUp(): Boolean {
