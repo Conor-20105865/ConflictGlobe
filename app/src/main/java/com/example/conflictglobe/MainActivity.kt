@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity(), ConflictListView {
         refresh()
 
         FirestoreConflictStore.load(
+            context = applicationContext,
             onSuccess = { conflicts ->
 
                 if (!isFinishing && !isDestroyed &&

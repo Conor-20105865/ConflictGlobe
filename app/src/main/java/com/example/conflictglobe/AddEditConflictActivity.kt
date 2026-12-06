@@ -148,7 +148,9 @@ class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
             lon.setText(c.longitude?.toString() ?: "")
             desc.setText(c.description)
 
-            selectedImageUri = c.imageUri?.let { Uri.parse(it) }
+            selectedImageUri = ConflictImageStore
+                .load(this, c.id)
+                ?.let { Uri.parse(it) }
             if (selectedImageUri != null) {
                 imagePreview.setImageURI(selectedImageUri)
             } else {
@@ -195,7 +197,7 @@ class AddEditConflictActivity : AppCompatActivity(), AddEditConflictView {
             )
 
             findViewById<Button>(R.id.saveButton).isEnabled = false
-            presenter.saveConflict(conflict)
+            presenter.saveConflict(applicationContext, conflict)
         }
     }
 
